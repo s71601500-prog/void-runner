@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%2370ddf5' d='M16 2l14 14-14 14L2 16z'/%3E%3Cpath fill='%2302070d' d='M16 8l8 8-8 8-8-8z'/%3E%3C/svg%3E" />
+    <title>VOID RUNNER</title>
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="game"></canvas>
+
+      <header class="hud">
+        <div class="brand">
+          <span class="brand-mark"></span>
+          <span>VOID<span>RUNNER</span></span>
+        </div>
+        <div class="stats">
+          <div class="stat">
+            <span class="stat-label">DISTANCE</span>
+            <strong id="distance">0000</strong>
+          </div>
+          <div class="stat">
+            <span class="stat-label">CORES</span>
+            <strong id="cores">0</strong>
+          </div>
+          <div class="stat speed-stat">
+            <span class="stat-label">VELOCITY</span>
+            <strong id="speed">0</strong><small>KM/H</small>
+          </div>
+        </div>
+      </header>
+
+      <div class="vignette"></div>
+      <div class="damage-flash" id="damageFlash"></div>
+
+      <section class="start-screen" id="startScreen">
+        <div class="eyebrow">NIGHT SECTOR // 08</div>
+        <h1>VOID<br /><span>RUNNER</span></h1>
+        <p>Break through the sector. Avoid hostile constructs.<br />Collect energy cores to extend your run.</p>
+        <button id="startButton" class="primary-button">
+          <span>INITIATE RUN</span>
+          <span class="button-arrow">→</span>
+        </button>
+        <div class="controls">
+          <span><kbd>A</kbd><kbd>D</kbd> STEER</span>
+          <span><kbd>W</kbd><kbd>S</kbd> DIVE / CLIMB</span>
+        </div>
+        <div class="touch-help">Use the direction buttons to steer and climb / dive.</div>
+      </section>
+
+      <section class="game-over" id="gameOver" hidden>
+        <div class="eyebrow">SIGNAL LOST</div>
+        <h2>RUN<br /><span>TERMINATED</span></h2>
+        <div class="final-stats">
+          <div><span>DISTANCE</span><strong id="finalDistance">0 M</strong></div>
+          <div><span>CORES</span><strong id="finalCores">0</strong></div>
+        </div>
+        <button id="restartButton" class="primary-button">
+          <span>RE-INITIATE</span>
+          <span class="button-arrow">↻</span>
+        </button>
+      </section>
+
+      <div class="crosshair" aria-hidden="true">
+        <span></span><span></span>
+      </div>
+
+      <div class="mobile-controls" id="mobileControls" aria-label="Touch controls">
+        <div class="mobile-pad mobile-pad-left">
+          <button type="button" data-key="arrowleft" aria-label="Move left">‹</button>
+          <button type="button" data-key="arrowright" aria-label="Move right">›</button>
+        </div>
+        <div class="mobile-pad mobile-pad-right">
+          <button type="button" data-key="arrowup" aria-label="Climb">⌃</button>
+          <button type="button" data-key="arrowdown" aria-label="Dive">⌄</button>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
