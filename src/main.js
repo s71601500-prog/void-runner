@@ -37,19 +37,97 @@ scene.add(rimLight);
 const world = new THREE.Group();
 scene.add(world);
 
-// Star field
-const starPositions = [];
-for (let i = 0; i < 900; i++) {
-  const radius = 40 + Math.random() * 110;
-  const angle = Math.random() * Math.PI * 2;
-  starPositions.push(Math.cos(angle) * radius, 8 + Math.random() * 55, -Math.random() * 180);
+// Layered sky stars use a wide, distant volume so they remain visible above the racing corridor.
+const sky = new THREE.Group();
+scene.add(sky);
+
+function createStarTexture() {
+  const canvasTexture = document.createElement('canvas');
+  canvasTexture.width = 64;
+  canvasTexture.height = 64;
+  const context = canvasTexture.getContext('2d');
+  const glow = context.createRadialGradient(32, 32, 0, 32, 32, 32);
+  glow.addColorStop(0, 'rgba(255,255,255,1)');
+  glow.addColorStop(0.08, 'rgba(255,255,255,0.95)');
+  glow.addColorStop(0.28, 'rgba(220,240,255,0.35)');
+  glow.addColorStop(1, 'rgba(180,220,255,0)');
+  context.fillStyle = glow;
+  context.fillRect(0, 0, 64, 64);
+  const texture = new THREE.CanvasTexture(canvasTexture);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
 }
-const starGeometry = new THREE.BufferGeometry();
-starGeometry.setAttribute('position', new THREE.Float32BufferAttribute(starPositions, 3));
-const stars = new THREE.Points(starGeometry, new THREE.PointsMaterial({
-  color: 0xaeeeff, size: 0.09, transparent: true, opacity: 0.75
-}));
-scene.add(stars);
+
+function createStarLayer(count, size, opacity, glow = false) {
+  const positions = new Float32Array(count * 3);
+  const colors = new Float32Array(count * 3);
+  const starTints = [0xe8f5ff, 0xb9e8ff, 0xffe6c4, 0xcbbcff];
+  for (let index = 0; index < count; index++) {
+    const offset = index * 3;
+    positions[offset] = (Math.random() - 0.5) * 320;
+    positions[offset + 1] = 18 + Math.random() * 105;
+    positions[offset + 2] = 35 - Math.random() * 330;
+    const tint = new THREE.Color(starTints[Math.floor(Math.random() * starTints.length)]);
+    colors[offset] = tint.r;
+    colors[offset + 1] = tint.g;
+    colors[offset + 2] = tint.b;
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  const material = new THREE.PointsMaterial({
+    color: 0xffffff,
+    size,
+    map: glow ? createStarTexture() : null,
+    vertexColors: true,
+    transparent: true,
+    opacity,
+    alphaTest: glow ? 0.01 : 0,
+    depthWrite: false,
+    sizeAttenuation: true,
+    fog: false
+  });
+  const points = new THREE.Points(geometry, material);
+  sky.add(points);
+  return points;
+}
+
+const distantStars = createStarLayer(1500, 0.11, 0.72);
+const mediumStars = createStarLayer(280, 0.19, 0.82, true);
+const brightStars = createStarLayer(72, 0.34, 0.88, true);
+
+function createNebulaTexture() {
+  const canvasTexture = document.createElement('canvas');
+  canvasTexture.width = 256;
+  canvasTexture.height = 256;
+  const context = canvasTexture.getContext('2d');
+  const haze = context.createRadialGradient(128, 128, 8, 128, 128, 128);
+  haze.addColorStop(0, 'rgba(97,135,255,0.22)');
+  haze.addColorStop(0.42, 'rgba(64,126,210,0.1)');
+  haze.addColorStop(1, 'rgba(42,74,160,0)');
+  context.fillStyle = haze;
+  context.fillRect(0, 0, 256, 256);
+  return new THREE.CanvasTexture(canvasTexture);
+}
+
+const nebulaTexture = createNebulaTexture();
+for (const [x, y, z, scale] of [
+  [-75, 58, -245, 120],
+  [88, 82, -300, 150]
+]) {
+  const nebula = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: nebulaTexture,
+    color: 0x9cbaff,
+    transparent: true,
+    opacity: 0.38,
+    depthWrite: false,
+    fog: false,
+    blending: THREE.AdditiveBlending
+  }));
+  nebula.position.set(x, y, z);
+  nebula.scale.set(scale, scale * 0.62, 1);
+  sky.add(nebula);
+}
 
 // Corridor floor
 const floor = new THREE.Mesh(
@@ -784,7 +862,11 @@ function animate() {
   const elapsed = clock.elapsedTime;
   const isPlaying = running && !modalOpen;
 
-  stars.rotation.z = elapsed * 0.002;
+  sky.rotation.y = Math.sin(elapsed * 0.06) * 0.012;
+  sky.rotation.z = Math.sin(elapsed * 0.04) * 0.003;
+  sky.position.x = craft.position.x * 0.012;
+  mediumStars.material.opacity = 0.76 + Math.sin(elapsed * 1.15 + 0.8) * 0.06;
+  brightStars.material.opacity = 0.82 + Math.sin(elapsed * 1.7) * 0.08;
   grid.position.z += isPlaying ? speed * delta * 0.2 : delta * 1.2;
   if (grid.position.z > -108) grid.position.z = -115;
   floor.position.z += isPlaying ? speed * delta * 0.2 : delta * 1.2;
