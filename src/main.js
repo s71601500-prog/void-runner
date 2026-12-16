@@ -579,21 +579,30 @@ function animate() {
     craft.rotation.z = Math.sin(elapsed * 0.8) * 0.025;
   }
 
-  const cameraSideOffset = craft.position.x * 0.42 + craft.rotation.z * 1.4;
+  const steeringLead = targetX - craft.position.x;
+  const cameraSideOffset =
+    craft.position.x * 0.68 + steeringLead * 0.18 + craft.rotation.z * 1.8;
   camera.position.x = THREE.MathUtils.damp(camera.position.x, cameraSideOffset, 3.2, delta);
   camera.position.y = THREE.MathUtils.damp(
     camera.position.y,
-    7.5 + craft.position.y * 0.28 + Math.sin(elapsed * 0.7) * 0.16,
+    7.5 + craft.position.y * 0.48 + craft.rotation.x * 1.2 + Math.sin(elapsed * 0.7) * 0.16,
     3.5,
     delta
   );
-  camera.position.z = THREE.MathUtils.damp(camera.position.z, craft.position.z + 13.5, 4, delta);
+  const portraitZoom = 1 - Math.min(innerWidth / innerHeight, 1);
+  const followDistance = 13.5 + portraitZoom * 5;
+  camera.position.z = THREE.MathUtils.damp(
+    camera.position.z,
+    craft.position.z + followDistance,
+    4,
+    delta
+  );
   camera.lookAt(
-    craft.position.x * 0.28,
+    craft.position.x * 0.52 + steeringLead * 0.12,
     craft.position.y + 0.85,
     craft.position.z - 23
   );
-  camera.rotation.z = THREE.MathUtils.damp(camera.rotation.z, -craft.rotation.z * 0.16, 3, delta);
+  camera.rotation.z = THREE.MathUtils.damp(camera.rotation.z, -craft.rotation.z * 0.24, 3, delta);
   renderer.render(scene, camera);
 }
 
