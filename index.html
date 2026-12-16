@@ -24,10 +24,19 @@
             <span class="stat-label">CORES</span>
             <strong id="cores">0</strong>
           </div>
+          <div class="stat level-stat">
+            <span class="stat-label">SECTOR</span>
+            <strong id="level">01</strong>
+          </div>
+          <div class="stat shield-stat">
+            <span class="stat-label">SHIELD</span>
+            <strong id="shieldCount">0</strong>
+          </div>
           <div class="stat speed-stat">
             <span class="stat-label">VELOCITY</span>
             <strong id="speed">0</strong><small>KM/H</small>
           </div>
+          <button id="settingsButton" class="icon-button" type="button" aria-label="Settings" title="Settings">⚙</button>
         </div>
       </header>
 
@@ -52,6 +61,10 @@
             </button>
           </div>
         </div>
+        <div class="menu-actions">
+          <button id="hangarButton" class="secondary-button" type="button">HANGAR &amp; UPGRADES</button>
+          <button id="shopButton" class="secondary-button" type="button">STORE</button>
+        </div>
         <button id="startButton" class="primary-button">
           <span>INITIATE RUN</span>
           <span class="button-arrow">→</span>
@@ -63,6 +76,51 @@
         <div class="touch-help">Use the direction buttons to steer and climb / dive.</div>
       </section>
 
+      <section class="modal-backdrop" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" hidden>
+        <div class="modal-card settings-card">
+          <button class="modal-close" type="button" data-close-modal aria-label="Close settings">×</button>
+          <div class="eyebrow">PILOT CONFIGURATION</div>
+          <h2 id="settingsTitle" class="modal-title">SETTINGS</h2>
+          <label class="setting-row" for="soundToggle">
+            <span><strong>Sound effects</strong><small>Play a tone when collecting energy cores</small></span>
+            <input id="soundToggle" type="checkbox" checked />
+          </label>
+          <label class="setting-row" for="vibrationToggle">
+            <span><strong>Vibration</strong><small>Haptic feedback on mobile devices</small></span>
+            <input id="vibrationToggle" type="checkbox" checked />
+          </label>
+          <p class="modal-note">Settings are saved on this device.</p>
+        </div>
+      </section>
+
+      <section class="modal-backdrop" id="hangarModal" role="dialog" aria-modal="true" aria-labelledby="hangarTitle" hidden>
+        <div class="modal-card">
+          <button class="modal-close" type="button" data-close-modal aria-label="Close hangar">×</button>
+          <div class="eyebrow">YOUR FLEET // <span id="walletBalance">0</span> CORES</div>
+          <h2 id="hangarTitle" class="modal-title">HANGAR</h2>
+          <p class="modal-note">Choose a craft and colorway. Earn cores by collecting them during runs.</p>
+          <h3 class="section-title">DRONE MACHINES</h3>
+          <div class="item-grid" id="machineItems"></div>
+          <h3 class="section-title">SKINS</h3>
+          <div class="item-grid skin-grid" id="skinItems"></div>
+          <h3 class="section-title">UPGRADES</h3>
+          <div class="item-grid" id="upgradeItems"></div>
+          <button id="hangarShopButton" class="secondary-button modal-shop-button" type="button">PURCHASE OPTIONS</button>
+        </div>
+      </section>
+
+      <section class="modal-backdrop" id="shopModal" role="dialog" aria-modal="true" aria-labelledby="shopTitle" hidden>
+        <div class="modal-card">
+          <button class="modal-close" type="button" data-close-modal aria-label="Close store">×</button>
+          <div class="eyebrow">VOID RUNNER // PILOT STORE</div>
+          <h2 id="shopTitle" class="modal-title">STORE</h2>
+          <p class="modal-note">Google Play product previews. Purchases are not active in this web version.</p>
+          <div class="item-grid store-grid" id="storeItems"></div>
+          <p class="billing-note">Real-money checkout requires the Android app, a Google Play Console listing, and configured Billing products. Demo IDs are shown for setup only; nothing is charged here.</p>
+          <button id="storeHangarButton" class="secondary-button modal-shop-button" type="button">OPEN HANGAR</button>
+        </div>
+      </section>
+
       <section class="game-over" id="gameOver" hidden>
         <div class="eyebrow">SIGNAL LOST</div>
         <h2>RUN<br /><span>TERMINATED</span></h2>
@@ -70,11 +128,16 @@
           <div><span>DISTANCE</span><strong id="finalDistance">0 M</strong></div>
           <div><span>CORES</span><strong id="finalCores">0</strong></div>
         </div>
+        <div class="menu-actions">
+          <button id="gameOverHangarButton" class="secondary-button" type="button">HANGAR</button>
+          <button id="gameOverShopButton" class="secondary-button" type="button">STORE</button>
+        </div>
         <button id="restartButton" class="primary-button">
           <span>RE-INITIATE</span>
           <span class="button-arrow">↻</span>
         </button>
       </section>
+      <div class="game-notice" id="gameNotice" role="status" aria-live="polite"></div>
 
       <div class="crosshair" aria-hidden="true">
         <span></span><span></span>

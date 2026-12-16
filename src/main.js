@@ -127,7 +127,120 @@ const skinPalette = {
   solar: { body: 0x57412a, trim: 0xffd277, glow: 0xff8a30, emissive: 0x38220b },
   nova: { body: 0x443453, trim: 0xffa1ef, glow: 0xe84aff, emissive: 0x2d0c3b }
 };
-let activeSkin = 'ice';
+const skinCatalog = {
+  ice: { name: 'Glacier', cost: 0 },
+  solar: { name: 'Solar', cost: 120 },
+  nova: { name: 'Nova', cost: 240 }
+};
+const machineCatalog = {
+  swiftwing: {
+    name: 'Swiftwing',
+    cost: 0,
+    speed: 1,
+    handling: 1,
+    scale: 1,
+    armor: 0,
+    description: 'Balanced starter craft.'
+  },
+  bulwark: {
+    name: 'Bulwark',
+    cost: 220,
+    speed: 0.9,
+    handling: 0.92,
+    scale: 1.08,
+    armor: 1,
+    description: 'Heavy frame with one impact guard per run.'
+  },
+  phantom: {
+    name: 'Phantom',
+    cost: 380,
+    speed: 1.12,
+    handling: 1.18,
+    scale: 0.88,
+    armor: 0,
+    description: 'Light frame with extra speed and handling.'
+  }
+};
+const upgradeCatalog = {
+  engine: { name: 'Engine', description: 'Adds 1.5 starting speed per level.', costs: [80, 150, 240] },
+  handling: { name: 'Handling', description: 'Improves steering response per level.', costs: [70, 130, 210] },
+  shield: { name: 'Shield', description: 'Absorbs one collision per level, each run.', costs: [110, 190, 280] }
+};
+const playerStorageKey = 'voidRunnerPilot-v1';
+function loadPlayer() {
+  const defaults = {
+    credits: 0,
+    unlockedSkins: ['ice'],
+    selectedSkin: 'ice',
+    unlockedMachines: ['swiftwing'],
+    selectedMachine: 'swiftwing',
+    upgrades: { engine: 0, handling: 0, shield: 0 },
+    settings: { sound: true, vibration: true }
+  };
+  try {
+    const saved = JSON.parse(localStorage.getItem(playerStorageKey) || 'null');
+    if (!saved || typeof saved !== 'object') return defaults;
+    const unlockedSkins = [...new Set(['ice', ...(Array.isArray(saved.unlockedSkins)
+      ? saved.unlockedSkins.filter((skin) => Object.hasOwn(skinCatalog, skin))
+      : [])])];
+    const unlockedMachines = [...new Set(['swiftwing', ...(Array.isArray(saved.unlockedMachines)
+      ? saved.unlockedMachines.filter((machine) => Object.hasOwn(machineCatalog, machine))
+      : [])])];
+    return {
+      ...defaults,
+      credits: Number.isSafeInteger(saved.credits) && saved.credits >= 0 ? saved.credits : 0,
+      unlockedSkins,
+      selectedSkin: unlockedSkins.includes(saved.selectedSkin) ? saved.selectedSkin : 'ice',
+      unlockedMachines,
+      selectedMachine: unlockedMachines.includes(saved.selectedMachine) ? saved.selectedMachine : 'swiftwing',
+      upgrades: Object.fromEntries(Object.keys(upgradeCatalog).map((upgrade) => [
+        upgrade,
+        Number.isSafeInteger(saved.upgrades?.[upgrade])
+          ? THREE.MathUtils.clamp(saved.upgrades[upgrade], 0, upgradeCatalog[upgrade].costs.length)
+          : 0
+      ])),
+      settings: {
+        sound: saved.settings?.sound !== false,
+        vibration: saved.settings?.vibration !== false
+      }
+    };
+  } catch (error) {
+    console.warn('Could not load saved pilot progress; starting with defaults.', error);
+    return defaults;
+  }
+}
+const player = loadPlayer();
+let activeSkin = player.selectedSkin;
+let activeMachine = player.selectedMachine;
+let modalOpen = false;
+let noticeTimer;
+let audioContext;
+function savePlayer() {
+  try {
+    localStorage.setItem(playerStorageKey, JSON.stringify(player));
+  } catch (error) {
+    console.error('Could not save pilot progress.', error);
+    showNotice('Progress could not be saved on this device.');
+  }
+}
+function showNotice(message) {
+  const notice = document.querySelector('#gameNotice');
+  notice.textContent = message;
+  notice.classList.add('visible');
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => notice.classList.remove('visible'), 2600);
+}
+function openModal(id) {
+  document.querySelectorAll('.modal-backdrop').forEach((modal) => { modal.hidden = true; });
+  const modal = document.querySelector(`#${id}`);
+  modal.hidden = false;
+  modalOpen = true;
+  modal.querySelector('.modal-close').focus();
+}
+function closeModals() {
+  document.querySelectorAll('.modal-backdrop').forEach((modal) => { modal.hidden = true; });
+  modalOpen = false;
+}
 const hullMaterial = new THREE.MeshStandardMaterial({
   color: skinPalette.ice.body,
   emissive: skinPalette.ice.emissive,
@@ -216,8 +329,9 @@ scene.add(craft);
 const skinButtons = document.querySelectorAll('.skin-option');
 function setSkin(skinName) {
   const palette = skinPalette[skinName];
-  if (!palette) return;
+  if (!palette || !player.unlockedSkins.includes(skinName)) return;
   activeSkin = skinName;
+  player.selectedSkin = skinName;
   hullMaterial.color.setHex(palette.body);
   hullMaterial.emissive.setHex(palette.emissive);
   trimMaterial.color.setHex(palette.trim);
@@ -231,9 +345,18 @@ function setSkin(skinName) {
     button.classList.toggle('selected', selected);
     button.setAttribute('aria-pressed', String(selected));
   });
+  renderSkinPicker();
+  savePlayer();
+  renderHangar();
 }
 skinButtons.forEach((button) => {
-  button.addEventListener('click', () => setSkin(button.dataset.skin));
+  button.addEventListener('click', () => {
+    if (!player.unlockedSkins.includes(button.dataset.skin)) {
+      showNotice('Unlock that skin in the hangar with collected cores.');
+      return;
+    }
+    setSkin(button.dataset.skin);
+  });
 });
 
 const obstacles = [];
@@ -267,7 +390,212 @@ const engineTrail = new THREE.Points(
   })
 );
 scene.add(engineTrail);
+setSkin(activeSkin);
+applyMachine(activeMachine);
+renderSkinPicker();
+renderHangar();
 const engineParticleLives = Array.from({ length: engineParticleCount }, () => Math.random());
+let shieldCharges = 0;
+let currentSector = 1;
+
+function renderSkinPicker() {
+  skinButtons.forEach((button) => {
+    const skin = button.dataset.skin;
+    const unlocked = player.unlockedSkins.includes(skin);
+    const label = button.querySelector('span:last-child');
+    button.classList.toggle('selected', activeSkin === skin);
+    button.classList.toggle('locked', !unlocked);
+    button.setAttribute('aria-pressed', String(activeSkin === skin));
+    label.textContent = unlocked ? skinCatalog[skin].name.toUpperCase() : `LOCKED · ${skinCatalog[skin].cost}`;
+  });
+}
+
+function renderHangar() {
+  const machineContainer = document.querySelector('#machineItems');
+  const skinContainer = document.querySelector('#skinItems');
+  const upgradeContainer = document.querySelector('#upgradeItems');
+  if (!machineContainer || !skinContainer || !upgradeContainer) return;
+
+  document.querySelector('#walletBalance').textContent = player.credits;
+  machineContainer.innerHTML = Object.entries(machineCatalog).map(([id, machine]) => {
+    const owned = player.unlockedMachines.includes(id);
+    const selected = activeMachine === id;
+    const action = owned ? 'select-machine' : 'buy-machine';
+    const buttonText = selected ? 'EQUIPPED' : owned ? 'EQUIP' : `BUY · ${machine.cost} CORES`;
+    return `<article class="hangar-item${selected ? ' selected' : ''}">
+      <strong>${machine.name}</strong>
+      <p>${machine.description}</p>
+      <span class="item-meta">${Math.round(machine.speed * 100)}% SPEED · ${Math.round(machine.handling * 100)}% HANDLING${machine.armor ? ' · 1 ARMOR' : ''}</span>
+      <button type="button" data-action="${action}" data-id="${id}" ${selected ? 'disabled' : ''}>${buttonText}</button>
+    </article>`;
+  }).join('');
+
+  skinContainer.innerHTML = Object.entries(skinCatalog).map(([id, skin]) => {
+    const owned = player.unlockedSkins.includes(id);
+    const selected = activeSkin === id;
+    const action = owned ? 'select-skin' : 'buy-skin';
+    const buttonText = selected ? 'EQUIPPED' : owned ? 'EQUIP' : `BUY · ${skin.cost} CORES`;
+    return `<article class="hangar-item${selected ? ' selected' : ''}">
+      <strong>${skin.name}</strong>
+      <p>${owned ? 'Colorway unlocked for your fleet.' : 'Unlock this colorway for every machine.'}</p>
+      <span class="item-meta">${owned ? 'OWNED' : 'COSMETIC COLORWAY'}</span>
+      <button type="button" data-action="${action}" data-id="${id}" ${selected ? 'disabled' : ''}>${buttonText}</button>
+    </article>`;
+  }).join('');
+
+  upgradeContainer.innerHTML = Object.entries(upgradeCatalog).map(([id, upgrade]) => {
+    const level = player.upgrades[id];
+    const cost = upgrade.costs[level];
+    return `<article class="hangar-item">
+      <strong>${upgrade.name} · LV ${level}/${upgrade.costs.length}</strong>
+      <p>${upgrade.description}</p>
+      <span class="item-meta">${level === upgrade.costs.length ? 'MAX LEVEL' : `NEXT UPGRADE · ${cost} CORES`}</span>
+      <button type="button" data-action="buy-upgrade" data-id="${id}" ${cost === undefined ? 'disabled' : ''}>
+        ${cost === undefined ? 'MAXED' : `UPGRADE · ${cost}`}
+      </button>
+    </article>`;
+  }).join('');
+}
+
+const storeProducts = [
+  { id: 'voidrunner_cores_250', name: 'Core Cache', detail: '250 energy cores', price: '$0.99*' },
+  { id: 'voidrunner_solar_pack', name: 'Solar Pilot Pack', detail: 'Solar skin + 400 cores', price: '$1.99*' },
+  { id: 'voidrunner_fleet_bundle', name: 'Fleet Bundle', detail: 'Nova skin + 900 cores', price: '$4.99*' }
+];
+document.querySelector('#storeItems').innerHTML = storeProducts.map((product) => `
+  <article class="hangar-item">
+    <strong>${product.name}</strong>
+    <p>${product.detail}</p>
+    <span class="item-meta">${product.price} · DEMO PRICE</span>
+    <span class="item-meta">ID: ${product.id}</span>
+    <button type="button" data-action="preview-product" data-id="${product.id}">PREVIEW OFFER</button>
+  </article>
+`).join('');
+
+function updateProgressHud() {
+  const sector = Math.floor(distance / 500) + 1;
+  document.querySelector('#level').textContent = String(sector).padStart(2, '0');
+  document.querySelector('#shieldCount').textContent = shieldCharges;
+  if (sector > currentSector) {
+    currentSector = sector;
+    showNotice(`SECTOR ${String(sector).padStart(2, '0')} REACHED`);
+  }
+}
+
+function applyMachine(machineId) {
+  activeMachine = machineId;
+  player.selectedMachine = machineId;
+  craft.scale.setScalar(machineCatalog[machineId].scale);
+}
+
+function buyWithCores(cost) {
+  if (player.credits < cost) {
+    showNotice(`You need ${cost - player.credits} more cores for this upgrade.`);
+    return false;
+  }
+  player.credits -= cost;
+  savePlayer();
+  return true;
+}
+
+function handleHangarAction(action, id) {
+  if (action === 'select-machine' && player.unlockedMachines.includes(id)) {
+    applyMachine(id);
+    savePlayer();
+    renderHangar();
+    return;
+  }
+  if (action === 'buy-machine' && Object.hasOwn(machineCatalog, id) &&
+      buyWithCores(machineCatalog[id].cost)) {
+    player.unlockedMachines.push(id);
+    applyMachine(id);
+    savePlayer();
+    renderHangar();
+    showNotice(`${machineCatalog[id].name} added to your fleet.`);
+    return;
+  }
+  if (action === 'select-skin' && player.unlockedSkins.includes(id)) {
+    setSkin(id);
+    return;
+  }
+  if (action === 'buy-skin' && Object.hasOwn(skinCatalog, id) &&
+      buyWithCores(skinCatalog[id].cost)) {
+    player.unlockedSkins.push(id);
+    setSkin(id);
+    renderHangar();
+    showNotice(`${skinCatalog[id].name} skin unlocked.`);
+    return;
+  }
+  if (action === 'buy-upgrade' && Object.hasOwn(upgradeCatalog, id)) {
+    const level = player.upgrades[id];
+    const cost = upgradeCatalog[id].costs[level];
+    if (cost !== undefined && buyWithCores(cost)) {
+      player.upgrades[id]++;
+      savePlayer();
+      renderHangar();
+      showNotice(`${upgradeCatalog[id].name} upgraded to level ${player.upgrades[id]}.`);
+    }
+    return;
+  }
+  if (action === 'preview-product') {
+    showNotice('Google Play Billing is not connected. This demo offer will not charge you.');
+  }
+}
+
+document.querySelector('#machineItems').addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-action]');
+  if (button && !button.disabled) handleHangarAction(button.dataset.action, button.dataset.id);
+});
+document.querySelector('#skinItems').addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-action]');
+  if (button && !button.disabled) handleHangarAction(button.dataset.action, button.dataset.id);
+});
+document.querySelector('#upgradeItems').addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-action]');
+  if (button && !button.disabled) handleHangarAction(button.dataset.action, button.dataset.id);
+});
+document.querySelector('#storeItems').addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-action]');
+  if (button && !button.disabled) handleHangarAction(button.dataset.action, button.dataset.id);
+});
+
+document.querySelector('#settingsButton').addEventListener('click', () => openModal('settingsModal'));
+document.querySelector('#hangarButton').addEventListener('click', () => {
+  renderHangar();
+  openModal('hangarModal');
+});
+document.querySelector('#shopButton').addEventListener('click', () => openModal('shopModal'));
+document.querySelector('#gameOverHangarButton').addEventListener('click', () => {
+  renderHangar();
+  openModal('hangarModal');
+});
+document.querySelector('#gameOverShopButton').addEventListener('click', () => openModal('shopModal'));
+document.querySelector('#hangarShopButton').addEventListener('click', () => openModal('shopModal'));
+document.querySelector('#storeHangarButton').addEventListener('click', () => {
+  renderHangar();
+  openModal('hangarModal');
+});
+document.querySelectorAll('[data-close-modal]').forEach((button) => {
+  button.addEventListener('click', closeModals);
+});
+document.querySelectorAll('.modal-backdrop').forEach((modal) => {
+  modal.addEventListener('click', (event) => {
+    if (event.target === modal) closeModals();
+  });
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && modalOpen) closeModals();
+});
+document.querySelector('#soundToggle').checked = player.settings.sound;
+document.querySelector('#vibrationToggle').checked = player.settings.vibration;
+document.querySelector('#soundToggle').addEventListener('change', (event) => {
+  player.settings.sound = event.currentTarget.checked;
+  savePlayer();
+});
+document.querySelector('#vibrationToggle').addEventListener('change', (event) => {
+  player.settings.vibration = event.currentTarget.checked;
+  savePlayer();
+});
 
 function createCoreBurst(position) {
   const count = 24;
@@ -404,12 +732,20 @@ document.querySelectorAll('.mobile-pad button').forEach((button) => {
 });
 
 function startGame() {
+  closeModals();
   running = true;
   distance = 0;
   coreCount = 0;
-  speed = 19;
+  speed = (19 + player.upgrades.engine * 1.5) * machineCatalog[activeMachine].speed;
   targetX = 0;
   targetY = 0;
+  currentSector = 1;
+  shieldCharges = machineCatalog[activeMachine].armor + player.upgrades.shield;
+  document.querySelector('#shieldCount').textContent = shieldCharges;
+  if (player.settings.sound && !audioContext) {
+    const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+    if (AudioContextConstructor) audioContext = new AudioContextConstructor();
+  }
   spawnTimer = 0;
   coreTimer = 0;
   hitCooldown = 0;
@@ -446,20 +782,21 @@ function animate() {
   requestAnimationFrame(animate);
   const delta = Math.min(clock.getDelta(), 0.05);
   const elapsed = clock.elapsedTime;
+  const isPlaying = running && !modalOpen;
 
   stars.rotation.z = elapsed * 0.002;
-  grid.position.z += running ? speed * delta * 0.2 : delta * 1.2;
+  grid.position.z += isPlaying ? speed * delta * 0.2 : delta * 1.2;
   if (grid.position.z > -108) grid.position.z = -115;
-  floor.position.z += running ? speed * delta * 0.2 : delta * 1.2;
+  floor.position.z += isPlaying ? speed * delta * 0.2 : delta * 1.2;
   if (floor.position.z > -108) floor.position.z = -115;
   for (const ring of tunnelRings) {
-    ring.position.z += running ? speed * delta * 0.2 : delta * 1.2;
+    ring.position.z += isPlaying ? speed * delta * 0.2 : delta * 1.2;
     if (ring.position.z > 14) ring.position.z -= 240;
   }
 
   for (let i = 0; i < engineParticleCount; i++) {
     const offset = i * 3;
-    engineParticleLives[i] += delta * (running ? 1.35 : 0.55);
+    engineParticleLives[i] += delta * (isPlaying ? 1.35 : 0.55);
     if (engineParticleLives[i] >= 1) {
       engineParticleLives[i] = Math.random() * 0.35;
     }
@@ -467,10 +804,10 @@ function animate() {
     const engineSide = i % 2 === 0 ? -1 : 1;
     enginePositions[offset] = craft.position.x + engineSide * 1.7 + Math.sin(i * 3.1 + elapsed * 8) * 0.12;
     enginePositions[offset + 1] = craft.position.y + 0.78 + Math.cos(i * 2.7 + elapsed * 6) * 0.1;
-    enginePositions[offset + 2] = craft.position.z + 1.9 + life * (running ? 5.5 : 2);
+    enginePositions[offset + 2] = craft.position.z + 1.9 + life * (isPlaying ? 5.5 : 2);
   }
   engineGeometry.attributes.position.needsUpdate = true;
-  engineTrail.material.opacity = running ? 0.82 : 0.44;
+  engineTrail.material.opacity = isPlaying ? 0.82 : 0.44;
 
   for (let i = bursts.length - 1; i >= 0; i--) {
     const burst = bursts[i];
@@ -493,9 +830,11 @@ function animate() {
     }
   }
 
-  if (running) {
-    const horizontalRate = isTouchDevice ? 6.5 : 15;
-    const verticalRate = isTouchDevice ? 4 : 9;
+  if (isPlaying) {
+    const machine = machineCatalog[activeMachine];
+    const handling = machine.handling * (1 + player.upgrades.handling * 0.12);
+    const horizontalRate = (isTouchDevice ? 6.5 : 15) * handling;
+    const verticalRate = (isTouchDevice ? 4 : 9) * handling;
     if (keys.a || keys.arrowleft) targetX -= horizontalRate * delta;
     if (keys.d || keys.arrowright) targetX += horizontalRate * delta;
     if (keys.w || keys.arrowup) targetY += verticalRate * delta;
@@ -503,15 +842,16 @@ function animate() {
     targetX = THREE.MathUtils.clamp(targetX, -10.5, 10.5);
     targetY = THREE.MathUtils.clamp(targetY, -0.2, 4.2);
 
-    craft.position.x = THREE.MathUtils.damp(craft.position.x, targetX, 7, delta);
-    craft.position.y = THREE.MathUtils.damp(craft.position.y, targetY, 7, delta);
+    craft.position.x = THREE.MathUtils.damp(craft.position.x, targetX, 7 * handling, delta);
+    craft.position.y = THREE.MathUtils.damp(craft.position.y, targetY, 7 * handling, delta);
     craft.rotation.z = THREE.MathUtils.damp(craft.rotation.z, -(craft.position.x - targetX) * 0.035 - (targetX - craft.position.x) * 0.025, 8, delta);
     craft.rotation.x = THREE.MathUtils.damp(craft.rotation.x, (targetY - craft.position.y) * 0.035, 8, delta);
 
-    speed = Math.min(36, 19 + distance * 0.012);
+    speed = Math.min(42, (19 + distance * 0.012 + player.upgrades.engine * 1.5) * machine.speed);
     distance += speed * delta * 0.9;
     document.querySelector('#distance').textContent = String(Math.floor(distance)).padStart(4, '0');
     document.querySelector('#speed').textContent = Math.round(speed * 10);
+    updateProgressHud();
 
     spawnTimer -= delta;
     coreTimer -= delta;
@@ -552,6 +892,15 @@ function animate() {
           flash.classList.remove('active');
           void flash.offsetWidth;
           flash.classList.add('active');
+          if (player.settings.vibration && navigator.vibrate) navigator.vibrate(140);
+          if (shieldCharges > 0) {
+            shieldCharges--;
+            document.querySelector('#shieldCount').textContent = shieldCharges;
+            scene.remove(item);
+            obstacles.splice(i, 1);
+            showNotice(`Impact absorbed. ${shieldCharges} shield charges remain.`);
+            continue;
+          }
           endGame();
         }
       }
@@ -567,14 +916,30 @@ function animate() {
         cores.splice(i, 1);
       } else if (core.position.distanceTo(craft.position) < 2) {
         coreCount++;
+        player.credits++;
+        savePlayer();
         document.querySelector('#cores').textContent = coreCount;
+        if (modalOpen) renderHangar();
+        if (player.settings.sound && audioContext) {
+          const oscillator = audioContext.createOscillator();
+          const gain = audioContext.createGain();
+          oscillator.type = 'sine';
+          oscillator.frequency.setValueAtTime(620, audioContext.currentTime);
+          oscillator.frequency.exponentialRampToValueAtTime(980, audioContext.currentTime + 0.12);
+          gain.gain.setValueAtTime(0.06, audioContext.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.14);
+          oscillator.connect(gain);
+          gain.connect(audioContext.destination);
+          oscillator.start();
+          oscillator.stop(audioContext.currentTime + 0.14);
+        }
         createCoreBurst(core.position);
         scene.remove(core);
         cores.splice(i, 1);
       }
     }
 
-  } else {
+  } else if (!running) {
     craft.position.y = 0.15 + Math.sin(elapsed * 1.5) * 0.12;
     craft.rotation.z = Math.sin(elapsed * 0.8) * 0.025;
   }

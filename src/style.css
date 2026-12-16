@@ -258,6 +258,171 @@ h2 { font-size: clamp(72px, 8vw, 110px); }
   font-size: 12px;
   letter-spacing: 0.6px;
 }
+
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid rgba(126, 221, 245, 0.35);
+  color: #b8f5ff;
+  background: rgba(5, 20, 29, 0.86);
+  font-size: 22px;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.icon-button:hover { border-color: #70ddf5; color: #fff; }
+
+.menu-actions {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+.secondary-button {
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1px solid rgba(112, 221, 245, 0.45);
+  color: #b9f4ff;
+  background: rgba(7, 28, 40, 0.8);
+  font: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.1px;
+  cursor: pointer;
+}
+.secondary-button:hover { background: rgba(32, 113, 139, 0.46); }
+
+.modal-backdrop {
+  position: fixed;
+  z-index: 20;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 22px;
+  overflow: auto;
+  background: rgba(0, 5, 10, 0.78);
+  backdrop-filter: blur(9px);
+}
+.modal-backdrop[hidden] { display: none; }
+.modal-card {
+  position: relative;
+  width: min(680px, 100%);
+  max-height: min(88vh, 880px);
+  padding: 30px;
+  overflow-y: auto;
+  border: 1px solid rgba(112, 221, 245, 0.38);
+  background: linear-gradient(155deg, rgba(7, 39, 61, 0.98), rgba(3, 14, 25, 0.98));
+  box-shadow: 0 24px 90px rgba(0, 0, 0, 0.58), inset 0 0 40px rgba(48, 177, 208, 0.06);
+}
+.settings-card { width: min(520px, 100%); }
+.modal-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 38px;
+  height: 38px;
+  border: 1px solid rgba(126, 221, 245, 0.25);
+  color: #d7faff;
+  background: rgba(3, 14, 24, 0.85);
+  font: inherit;
+  font-size: 28px;
+  cursor: pointer;
+}
+.modal-title {
+  margin: 0 46px 8px 0;
+  color: #effcff;
+  font-family: "Teko", sans-serif;
+  font-size: 52px;
+  line-height: 0.95;
+  letter-spacing: 1px;
+}
+.modal-note, .billing-note {
+  margin: 12px 0 18px;
+  color: #95afb9;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 18px 0;
+  border-bottom: 1px solid rgba(112, 221, 245, 0.14);
+  cursor: pointer;
+}
+.setting-row span { display: grid; gap: 5px; }
+.setting-row strong { color: #e6faff; font-size: 15px; }
+.setting-row small { color: #829ba6; font-size: 11px; }
+.setting-row input {
+  width: 46px;
+  height: 24px;
+  accent-color: #70ddf5;
+  cursor: pointer;
+}
+.section-title {
+  margin: 20px 0 9px;
+  color: #72dff4;
+  font-size: 10px;
+  letter-spacing: 2px;
+}
+.item-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+}
+.hangar-item {
+  display: grid;
+  align-content: start;
+  gap: 7px;
+  min-height: 120px;
+  padding: 12px;
+  border: 1px solid rgba(112, 221, 245, 0.18);
+  background: rgba(3, 14, 23, 0.72);
+}
+.hangar-item.selected { border-color: #70ddf5; box-shadow: inset 0 0 18px rgba(112, 221, 245, 0.08); }
+.hangar-item strong { color: #e8fbff; font-size: 13px; letter-spacing: 0.5px; }
+.hangar-item p { margin: 0; color: #8da6b0; font-size: 11px; line-height: 1.45; }
+.hangar-item .item-meta { color: #70ddf5; font-size: 10px; letter-spacing: 0.8px; }
+.hangar-item button {
+  justify-self: start;
+  min-height: 30px;
+  padding: 0 9px;
+  border: 1px solid rgba(112, 221, 245, 0.42);
+  color: #c9f7ff;
+  background: rgba(14, 60, 77, 0.64);
+  font: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.hangar-item button:disabled { border-color: rgba(112, 221, 245, 0.12); color: #637780; cursor: default; }
+.store-grid .hangar-item { min-height: 158px; }
+.billing-note {
+  margin: 16px 0 0;
+  padding: 12px;
+  border-left: 2px solid #ffbd5b;
+  background: rgba(255, 189, 91, 0.06);
+}
+.modal-shop-button { margin-top: 14px; }
+.game-notice {
+  position: fixed;
+  z-index: 25;
+  left: 50%;
+  bottom: 96px;
+  max-width: calc(100vw - 32px);
+  padding: 11px 16px;
+  transform: translate(-50%, 12px);
+  border: 1px solid rgba(112, 221, 245, 0.45);
+  color: #eafcff;
+  background: rgba(4, 20, 30, 0.94);
+  font-size: 12px;
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 160ms ease, transform 160ms ease;
+}
+.game-notice.visible { transform: translate(-50%, 0); opacity: 1; }
 kbd {
   display: inline-grid;
   place-items: center;
@@ -350,6 +515,13 @@ kbd {
 
 @media (max-width: 700px) {
   .start-screen, .game-over { top: 47%; }
+  .modal-backdrop { padding: 10px; }
+  .modal-card { max-height: 94vh; padding: 24px 16px; }
+  .modal-title { font-size: 43px; }
+  .hangar-item { min-height: 128px; padding: 10px; }
+  .menu-actions .secondary-button { flex: 1; padding: 0 7px; font-size: 9px; }
+  .icon-button { width: 32px; height: 32px; font-size: 19px; }
+  .shield-stat { display: none; }
   html.touch-device .start-screen {
     padding: 18px;
     border: 1px solid rgba(112, 221, 245, 0.2);
@@ -371,11 +543,13 @@ html.touch-device .mobile-controls.active { opacity: 1; }
 html.touch-device .mobile-controls.active .mobile-pad { pointer-events: auto; }
 
 @media (max-width: 700px) {
-  .hud { height: 70px; padding: 0 18px; }
+  .hud { height: 70px; padding: 0 10px; }
   .brand { font-size: 16px; }
   .brand-mark { width: 23px; height: 23px; }
-  .stats { gap: 12px; }
-  .stat { min-width: 56px; }
+  .stats { gap: 7px; }
+  .stat { min-width: 46px; }
+  .stat-label { font-size: 8px; letter-spacing: 1px; }
+  .stat strong { font-size: 23px; }
   .speed-stat { display: none; }
   .start-screen, .game-over { left: 24px; right: 24px; width: auto; }
   h1 { font-size: 82px; }
@@ -384,4 +558,12 @@ html.touch-device .mobile-controls.active .mobile-pad { pointer-events: auto; }
   .mobile-controls { display: flex; opacity: 0; }
   .mobile-controls.active { opacity: 1; }
   .mobile-controls.active .mobile-pad { pointer-events: auto; }
+}
+
+@media (max-width: 380px) {
+  .brand { gap: 7px; font-size: 13px; letter-spacing: 1px; }
+  .brand-mark { width: 20px; height: 20px; }
+  .stats { gap: 4px; }
+  .stat { min-width: 39px; }
+  .icon-button { width: 28px; height: 28px; }
 }
