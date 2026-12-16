@@ -7,7 +7,7 @@ scene.background = new THREE.Color(0x07121d);
 scene.fog = new THREE.FogExp2(0x07121d, 0.011);
 
 const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 300);
-camera.position.set(0, 7.5, 17);
+camera.position.set(0, 7.5, 18.5);
 camera.lookAt(0, 0.6, -20);
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -446,7 +446,6 @@ function animate() {
   requestAnimationFrame(animate);
   const delta = Math.min(clock.getDelta(), 0.05);
   const elapsed = clock.elapsedTime;
-  const orbit = elapsed * 0.055;
 
   stars.rotation.z = elapsed * 0.002;
   grid.position.z += running ? speed * delta * 0.2 : delta * 1.2;
@@ -580,16 +579,21 @@ function animate() {
     craft.rotation.z = Math.sin(elapsed * 0.8) * 0.025;
   }
 
-  camera.position.set(
-    craft.position.x * 0.12 + Math.sin(orbit) * 4,
-    7.5 + Math.sin(elapsed * 0.17) * 0.45,
-    17 + Math.cos(orbit) * 1.1
+  const cameraSideOffset = craft.position.x * 0.42 + craft.rotation.z * 1.4;
+  camera.position.x = THREE.MathUtils.damp(camera.position.x, cameraSideOffset, 3.2, delta);
+  camera.position.y = THREE.MathUtils.damp(
+    camera.position.y,
+    7.5 + craft.position.y * 0.28 + Math.sin(elapsed * 0.7) * 0.16,
+    3.5,
+    delta
   );
+  camera.position.z = THREE.MathUtils.damp(camera.position.z, craft.position.z + 13.5, 4, delta);
   camera.lookAt(
-    craft.position.x * 0.1 + Math.sin(orbit) * 3.4,
-    0.6 + craft.position.y * 0.1,
-    -20
+    craft.position.x * 0.28,
+    craft.position.y + 0.85,
+    craft.position.z - 23
   );
+  camera.rotation.z = THREE.MathUtils.damp(camera.rotation.z, -craft.rotation.z * 0.16, 3, delta);
   renderer.render(scene, camera);
 }
 
