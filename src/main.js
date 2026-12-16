@@ -198,7 +198,7 @@ for (const side of [-1, 1]) {
   }
 }
 
-// Hover craft
+// Quadcopter drone
 const craft = new THREE.Group();
 const skinPalette = {
   ice: { body: 0x315563, trim: 0x82ecff, glow: 0x19cfff, emissive: 0x0a2531 },
@@ -333,72 +333,150 @@ const trimMaterial = new THREE.MeshStandardMaterial({
   metalness: 0.6,
   roughness: 0.24
 });
-const hull = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.38, 4), hullMaterial);
-hull.position.y = 0.8;
+const darkFrameMaterial = new THREE.MeshStandardMaterial({
+  color: 0x17252e, metalness: 0.78, roughness: 0.3
+});
+const motorMaterial = new THREE.MeshStandardMaterial({
+  color: 0x0b1218, metalness: 0.88, roughness: 0.24
+});
+const propellerMaterial = new THREE.MeshStandardMaterial({
+  color: 0x82919a, metalness: 0.48, roughness: 0.32, transparent: true, opacity: 0.82
+});
+const hull = new THREE.Mesh(new THREE.CapsuleGeometry(0.56, 1.3, 6, 14), hullMaterial);
+hull.rotation.x = Math.PI / 2;
+hull.scale.set(1, 0.72, 0.8);
+hull.position.y = 0.88;
 hull.castShadow = true;
 craft.add(hull);
 
-const nose = new THREE.Mesh(new THREE.ConeGeometry(0.82, 2, 6), hullMaterial);
-nose.rotation.x = -Math.PI / 2;
-nose.position.set(0, 0.8, -2.35);
-nose.castShadow = true;
-craft.add(nose);
-
 const canopy = new THREE.Mesh(
-  new THREE.CapsuleGeometry(0.62, 1.4, 5, 10),
+  new THREE.SphereGeometry(0.48, 20, 14),
   new THREE.MeshPhysicalMaterial({
-    color: 0x64eaff,
-    emissive: 0x16879a,
-    emissiveIntensity: 1.15,
-    metalness: 0.42,
-    roughness: 0.12,
-    clearcoat: 1,
+    color: 0x6bb8c8,
+    emissive: 0x12313a,
+    emissiveIntensity: 0.55,
+    metalness: 0.45,
+    roughness: 0.19,
+    clearcoat: 0.9,
     clearcoatRoughness: 0.08
   })
 );
-canopy.scale.set(0.9, 0.55, 1);
-canopy.rotation.x = Math.PI / 2;
-canopy.position.set(0, 1.22, -0.3);
+canopy.scale.set(1.05, 0.5, 1.35);
+canopy.position.set(0, 1.12, 0.08);
 craft.add(canopy);
 
-for (const side of [-1, 1]) {
-  const wing = new THREE.Mesh(
-    new THREE.BoxGeometry(2.5, 0.12, 1.7),
-    new THREE.MeshStandardMaterial({
-      color: 0x24414d,
-      emissive: 0x061a23,
-      emissiveIntensity: 0.55,
-      metalness: 0.72,
-      roughness: 0.28
+const cameraHousing = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.25, 0.4), darkFrameMaterial);
+cameraHousing.position.set(0, 0.79, -0.95);
+cameraHousing.castShadow = true;
+craft.add(cameraHousing);
+const cameraLens = new THREE.Mesh(
+  new THREE.SphereGeometry(0.15, 16, 12),
+  new THREE.MeshPhysicalMaterial({
+    color: 0x07121d, metalness: 0.9, roughness: 0.08, clearcoat: 1
+  })
+);
+cameraLens.scale.set(1, 0.85, 0.55);
+cameraLens.position.set(0, 0.8, -1.17);
+craft.add(cameraLens);
+const cameraLensRing = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.035, 10, 24), trimMaterial);
+cameraLensRing.position.set(0, 0.8, -1.13);
+craft.add(cameraLensRing);
+
+const motorOffsets = [
+  { x: -1.62, z: -1.2, direction: 1 },
+  { x: 1.62, z: -1.2, direction: -1 },
+  { x: -1.62, z: 1.2, direction: -1 },
+  { x: 1.62, z: 1.2, direction: 1 }
+];
+const propellers = [];
+for (const [index, motorPosition] of motorOffsets.entries()) {
+  const { x, z, direction } = motorPosition;
+  const armDirection = new THREE.Vector3(x, 0.04, z);
+  const armLength = armDirection.length();
+  const armQuaternion = new THREE.Quaternion().setFromUnitVectors(
+    new THREE.Vector3(0, 1, 0),
+    armDirection.clone().normalize()
+  );
+  const arm = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.085, 0.13, armLength, 10),
+    darkFrameMaterial
+  );
+  arm.position.set(x * 0.5, 0.84, z * 0.5);
+  arm.quaternion.copy(armQuaternion);
+  arm.castShadow = true;
+  craft.add(arm);
+
+  const armStripe = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.025, 0.025, armLength * 0.64, 8),
+    trimMaterial
+  );
+  armStripe.position.set(x * 0.62, 0.88, z * 0.62);
+  armStripe.quaternion.copy(armQuaternion);
+  craft.add(armStripe);
+
+  const motor = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.33, 0.3, 16), motorMaterial);
+  motor.position.set(x, 0.98, z);
+  motor.castShadow = true;
+  craft.add(motor);
+  const motorCap = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.23, 0.08, 16), trimMaterial);
+  motorCap.position.set(x, 1.17, z);
+  craft.add(motorCap);
+
+  const rotor = new THREE.Group();
+  rotor.position.set(x, 1.22, z);
+  const blurDisc = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.66, 0.66, 0.012, 32),
+    new THREE.MeshBasicMaterial({
+      color: 0x9bb7c2, transparent: true, opacity: 0.13, depthWrite: false
     })
   );
-  wing.position.set(side * 1.7, 0.72, 0.25);
-  wing.rotation.z = side * -0.08;
-  wing.castShadow = true;
-  craft.add(wing);
+  rotor.add(blurDisc);
 
-  const wingStripe = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.035, 0.07), trimMaterial);
-  wingStripe.position.set(side * 1.75, 0.81, -0.05);
-  wingStripe.rotation.z = side * -0.08;
-  craft.add(wingStripe);
-
-  const engine = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.38, 0.48, 1.3, 12),
-    new THREE.MeshStandardMaterial({ color: 0x09151b, metalness: 0.9, roughness: 0.18 })
+  const blade = new THREE.Mesh(
+    new THREE.CapsuleGeometry(0.055, 1.12, 4, 8),
+    propellerMaterial
   );
-  engine.rotation.x = Math.PI / 2;
-  engine.position.set(side * 1.7, 0.78, 1.15);
-  engine.castShadow = true;
-  craft.add(engine);
+  blade.rotation.z = Math.PI / 2;
+  blade.position.y = 0.025;
+  blade.castShadow = true;
+  rotor.add(blade);
+  const propellerHub = new THREE.Mesh(
+    new THREE.SphereGeometry(0.12, 12, 10),
+    darkFrameMaterial
+  );
+  propellerHub.position.y = 0.055;
+  rotor.add(propellerHub);
+  craft.add(rotor);
+  propellers.push({ rotor, direction, phase: index * 0.4 });
 
-  const engineNozzle = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.08, 10, 20), trimMaterial);
-  engineNozzle.position.set(side * 1.7, 0.78, 1.82);
-  craft.add(engineNozzle);
+  const navigationLight = new THREE.Mesh(
+    new THREE.SphereGeometry(0.075, 10, 8),
+    new THREE.MeshBasicMaterial({ color: index % 2 === 0 ? 0xff5569 : 0x52ffbd })
+  );
+  navigationLight.position.set(x * 0.88, 0.93, z * 0.88);
+  craft.add(navigationLight);
 
-  const engineGlow = new THREE.PointLight(skinPalette.ice.glow, 6, 9);
-  engineGlow.castShadow = false;
-  engineGlow.position.set(side * 1.7, 0.78, 2.3);
-  craft.add(engineGlow);
+  const rotorLight = new THREE.PointLight(skinPalette.ice.glow, 2.4, 5, 2);
+  rotorLight.position.set(x, 1.12, z);
+  craft.add(rotorLight);
+}
+
+for (const side of [-1, 1]) {
+  const landingLeg = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.035, 0.045, 0.58, 8),
+    darkFrameMaterial
+  );
+  landingLeg.position.set(side * 0.72, 0.48, 0.28);
+  landingLeg.rotation.z = side * -0.28;
+  craft.add(landingLeg);
+
+  const skid = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.045, 0.045, 1.45, 8),
+    darkFrameMaterial
+  );
+  skid.rotation.x = Math.PI / 2;
+  skid.position.set(side * 0.82, 0.19, 0.32);
+  craft.add(skid);
 }
 
 craft.position.set(0, 0.05, 5);
@@ -459,9 +537,9 @@ const engineTrail = new THREE.Points(
   engineGeometry,
   new THREE.PointsMaterial({
     color: skinPalette.ice.glow,
-    size: 0.15,
+    size: 0.075,
     transparent: true,
-    opacity: 0.85,
+    opacity: 0.28,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     sizeAttenuation: true
@@ -812,6 +890,7 @@ document.querySelectorAll('.mobile-pad button').forEach((button) => {
 function startGame() {
   closeModals();
   running = true;
+  document.querySelector('#flightSpeed').classList.add('active');
   distance = 0;
   coreCount = 0;
   speed = (19 + player.upgrades.engine * 1.5) * machineCatalog[activeMachine].speed;
@@ -847,6 +926,7 @@ function startGame() {
 
 function endGame() {
   running = false;
+  document.querySelector('#flightSpeed').classList.remove('active');
   document.querySelector('#mobileControls').classList.remove('active');
   document.querySelector('#finalDistance').textContent = `${Math.floor(distance)} M`;
   document.querySelector('#finalCores').textContent = coreCount;
@@ -867,6 +947,10 @@ function animate() {
   sky.position.x = craft.position.x * 0.012;
   mediumStars.material.opacity = 0.76 + Math.sin(elapsed * 1.15 + 0.8) * 0.06;
   brightStars.material.opacity = 0.82 + Math.sin(elapsed * 1.7) * 0.08;
+  for (const propeller of propellers) {
+    propeller.rotor.rotation.y =
+      propeller.phase + propeller.direction * elapsed * (isPlaying ? 44 : 4);
+  }
   grid.position.z += isPlaying ? speed * delta * 0.2 : delta * 1.2;
   if (grid.position.z > -108) grid.position.z = -115;
   floor.position.z += isPlaying ? speed * delta * 0.2 : delta * 1.2;
@@ -883,13 +967,13 @@ function animate() {
       engineParticleLives[i] = Math.random() * 0.35;
     }
     const life = engineParticleLives[i];
-    const engineSide = i % 2 === 0 ? -1 : 1;
-    enginePositions[offset] = craft.position.x + engineSide * 1.7 + Math.sin(i * 3.1 + elapsed * 8) * 0.12;
-    enginePositions[offset + 1] = craft.position.y + 0.78 + Math.cos(i * 2.7 + elapsed * 6) * 0.1;
-    enginePositions[offset + 2] = craft.position.z + 1.9 + life * (isPlaying ? 5.5 : 2);
+    const motor = motorOffsets[i % motorOffsets.length];
+    enginePositions[offset] = craft.position.x + motor.x + Math.sin(i * 3.1 + elapsed * 8) * 0.09;
+    enginePositions[offset + 1] = craft.position.y + 1.08 - life * 0.48 + Math.cos(i * 2.7 + elapsed * 6) * 0.06;
+    enginePositions[offset + 2] = craft.position.z + motor.z + life * (isPlaying ? 2.4 : 0.8);
   }
   engineGeometry.attributes.position.needsUpdate = true;
-  engineTrail.material.opacity = isPlaying ? 0.82 : 0.44;
+  engineTrail.material.opacity = isPlaying ? 0.34 : 0.16;
 
   for (let i = bursts.length - 1; i >= 0; i--) {
     const burst = bursts[i];
@@ -925,14 +1009,25 @@ function animate() {
     targetY = THREE.MathUtils.clamp(targetY, -0.2, 4.2);
 
     craft.position.x = THREE.MathUtils.damp(craft.position.x, targetX, 7 * handling, delta);
-    craft.position.y = THREE.MathUtils.damp(craft.position.y, targetY, 7 * handling, delta);
+    craft.position.y = THREE.MathUtils.damp(
+      craft.position.y,
+      targetY + Math.sin(elapsed * 14) * 0.012,
+      7 * handling,
+      delta
+    );
     craft.rotation.z = THREE.MathUtils.damp(craft.rotation.z, -(craft.position.x - targetX) * 0.035 - (targetX - craft.position.x) * 0.025, 8, delta);
     craft.rotation.x = THREE.MathUtils.damp(craft.rotation.x, (targetY - craft.position.y) * 0.035, 8, delta);
 
     speed = Math.min(42, (19 + distance * 0.012 + player.upgrades.engine * 1.5) * machine.speed);
     distance += speed * delta * 0.9;
     document.querySelector('#distance').textContent = String(Math.floor(distance)).padStart(4, '0');
-    document.querySelector('#speed').textContent = Math.round(speed * 10);
+    const speedKmh = Math.round(speed * 3.6);
+    document.querySelector('#speed').textContent = speedKmh;
+    document.querySelector('#flightSpeedValue').textContent = speedKmh;
+    const speedPercent = THREE.MathUtils.clamp((speedKmh / 160) * 100, 0, 100);
+    const speedMeter = document.querySelector('.speed-meter-track');
+    speedMeter.setAttribute('aria-valuenow', String(speedKmh));
+    document.querySelector('#speedMeterFill').style.height = `${speedPercent}%`;
     updateProgressHud();
 
     spawnTimer -= delta;

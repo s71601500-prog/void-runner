@@ -143,6 +143,16 @@
         <span></span><span></span>
       </div>
 
+      <aside class="flight-speed" id="flightSpeed" aria-label="Drone flight speed" aria-live="polite">
+        <span class="flight-speed-label">FLIGHT</span>
+        <strong id="flightSpeedValue">0</strong>
+        <small>KM/H</small>
+        <div class="speed-meter-track" role="meter" aria-label="Speed" aria-valuemin="0" aria-valuemax="160" aria-valuenow="0">
+          <span id="speedMeterFill"></span>
+        </div>
+        <span class="flight-speed-max">160</span>
+      </aside>
+
       <div class="mobile-controls" id="mobileControls" aria-label="Touch controls">
         <div class="mobile-pad mobile-pad-left">
           <button type="button" data-key="arrowleft" aria-label="Move left">‹</button>

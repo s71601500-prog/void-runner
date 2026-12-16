@@ -4,6 +4,8 @@ A neon 3D endless runner playable in the browser.
 
 **Play:** https://s71601500-prog.github.io/void-runner/
 
+The pilot flies a detailed quadcopter with spinning rotors, rotor-wash effects, and a live left-side speed meter.
+
 ## Controls
 
 - Desktop: use A/D or the arrow keys to steer, and W/S or the up/down arrows to climb and dive.
