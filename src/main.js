@@ -3,24 +3,36 @@ import './style.css';
 
 const canvas = document.querySelector('#game');
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x06101a);
-scene.fog = new THREE.FogExp2(0x06101a, 0.013);
+scene.background = new THREE.Color(0x07121d);
+scene.fog = new THREE.FogExp2(0x07121d, 0.011);
 
 const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 300);
-camera.position.set(0, 6.5, 13);
-camera.lookAt(0, -1.5, -20);
+camera.position.set(0, 7.5, 17);
+camera.lookAt(0, 0.6, -20);
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.45;
+renderer.toneMappingExposure = 1.55;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
-scene.add(new THREE.HemisphereLight(0xaddfff, 0x101a24, 2.4));
-const keyLight = new THREE.DirectionalLight(0xc6efff, 4);
-keyLight.position.set(-5, 12, 8);
+scene.add(new THREE.HemisphereLight(0xb9e8ff, 0x18202d, 2.7));
+const keyLight = new THREE.DirectionalLight(0xe4f6ff, 4.5);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(1024, 1024);
+keyLight.shadow.camera.left = -18;
+keyLight.shadow.camera.right = 18;
+keyLight.shadow.camera.top = 22;
+keyLight.shadow.camera.bottom = -12;
+keyLight.shadow.bias = -0.0002;
+keyLight.position.set(-8, 18, 8);
 scene.add(keyLight);
+const rimLight = new THREE.PointLight(0x28cfff, 38, 48, 1.8);
+rimLight.position.set(8, 10, -26);
+scene.add(rimLight);
 
 const world = new THREE.Group();
 scene.add(world);
@@ -41,7 +53,7 @@ scene.add(stars);
 
 // Corridor floor
 const floor = new THREE.Mesh(
-  new THREE.PlaneGeometry(70, 300, 35, 150),
+  new THREE.PlaneGeometry(70, 300, 48, 180),
   new THREE.MeshStandardMaterial({
     color: 0x0b1a25,
     roughness: 0.62,
@@ -53,6 +65,7 @@ const floor = new THREE.Mesh(
 );
 floor.rotation.x = -Math.PI / 2;
 floor.position.z = -115;
+floor.receiveShadow = true;
 world.add(floor);
 
 // Grid overlay
@@ -62,6 +75,21 @@ grid.position.y = 0.025;
 grid.material.transparent = true;
 grid.material.opacity = 0.52;
 world.add(grid);
+
+const tunnelRings = [];
+for (let index = 0; index < 8; index++) {
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(10.8, 0.03, 8, 96),
+    new THREE.MeshBasicMaterial({
+      color: index % 2 === 0 ? 0x277c9d : 0x275674,
+      transparent: true,
+      opacity: 0.24
+    })
+  );
+  ring.position.set(0, 2.8, -38 - index * 32);
+  world.add(ring);
+  tunnelRings.push(ring);
+}
 
 // Side walls and pylons
 const sideGlows = [];
@@ -94,22 +122,48 @@ for (const side of [-1, 1]) {
 
 // Hover craft
 const craft = new THREE.Group();
-const hull = new THREE.Mesh(
-  new THREE.BoxGeometry(2.2, 0.38, 4),
-  new THREE.MeshStandardMaterial({
-    color: 0x294552,
-    emissive: 0x0a202b,
-    emissiveIntensity: 0.7,
-    metalness: 0.72,
-    roughness: 0.25
-  })
-);
+const skinPalette = {
+  ice: { body: 0x315563, trim: 0x82ecff, glow: 0x19cfff, emissive: 0x0a2531 },
+  solar: { body: 0x57412a, trim: 0xffd277, glow: 0xff8a30, emissive: 0x38220b },
+  nova: { body: 0x443453, trim: 0xffa1ef, glow: 0xe84aff, emissive: 0x2d0c3b }
+};
+let activeSkin = 'ice';
+const hullMaterial = new THREE.MeshStandardMaterial({
+  color: skinPalette.ice.body,
+  emissive: skinPalette.ice.emissive,
+  emissiveIntensity: 0.7,
+  metalness: 0.82,
+  roughness: 0.2
+});
+const trimMaterial = new THREE.MeshStandardMaterial({
+  color: skinPalette.ice.trim,
+  emissive: skinPalette.ice.glow,
+  emissiveIntensity: 1.8,
+  metalness: 0.6,
+  roughness: 0.24
+});
+const hull = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.38, 4), hullMaterial);
 hull.position.y = 0.8;
+hull.castShadow = true;
 craft.add(hull);
+
+const nose = new THREE.Mesh(new THREE.ConeGeometry(0.82, 2, 6), hullMaterial);
+nose.rotation.x = -Math.PI / 2;
+nose.position.set(0, 0.8, -2.35);
+nose.castShadow = true;
+craft.add(nose);
 
 const canopy = new THREE.Mesh(
   new THREE.CapsuleGeometry(0.62, 1.4, 5, 10),
-  new THREE.MeshStandardMaterial({ color: 0x1b8b9e, emissive: 0x16879a, emissiveIntensity: 1.1, metalness: 0.55, roughness: 0.12 })
+  new THREE.MeshPhysicalMaterial({
+    color: 0x64eaff,
+    emissive: 0x16879a,
+    emissiveIntensity: 1.15,
+    metalness: 0.42,
+    roughness: 0.12,
+    clearcoat: 1,
+    clearcoatRoughness: 0.08
+  })
 );
 canopy.scale.set(0.9, 0.55, 1);
 canopy.rotation.x = Math.PI / 2;
@@ -129,7 +183,13 @@ for (const side of [-1, 1]) {
   );
   wing.position.set(side * 1.7, 0.72, 0.25);
   wing.rotation.z = side * -0.08;
+  wing.castShadow = true;
   craft.add(wing);
+
+  const wingStripe = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.035, 0.07), trimMaterial);
+  wingStripe.position.set(side * 1.75, 0.81, -0.05);
+  wingStripe.rotation.z = side * -0.08;
+  craft.add(wingStripe);
 
   const engine = new THREE.Mesh(
     new THREE.CylinderGeometry(0.38, 0.48, 1.3, 12),
@@ -137,9 +197,15 @@ for (const side of [-1, 1]) {
   );
   engine.rotation.x = Math.PI / 2;
   engine.position.set(side * 1.7, 0.78, 1.15);
+  engine.castShadow = true;
   craft.add(engine);
 
-  const engineGlow = new THREE.PointLight(0x51dcff, 2.5, 7);
+  const engineNozzle = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.08, 10, 20), trimMaterial);
+  engineNozzle.position.set(side * 1.7, 0.78, 1.82);
+  craft.add(engineNozzle);
+
+  const engineGlow = new THREE.PointLight(skinPalette.ice.glow, 6, 9);
+  engineGlow.castShadow = false;
   engineGlow.position.set(side * 1.7, 0.78, 2.3);
   craft.add(engineGlow);
 }
@@ -147,8 +213,32 @@ for (const side of [-1, 1]) {
 craft.position.set(0, 0.05, 5);
 scene.add(craft);
 
+const skinButtons = document.querySelectorAll('.skin-option');
+function setSkin(skinName) {
+  const palette = skinPalette[skinName];
+  if (!palette) return;
+  activeSkin = skinName;
+  hullMaterial.color.setHex(palette.body);
+  hullMaterial.emissive.setHex(palette.emissive);
+  trimMaterial.color.setHex(palette.trim);
+  trimMaterial.emissive.setHex(palette.glow);
+  craft.children.forEach((part) => {
+    if (part.isPointLight) part.color.setHex(palette.glow);
+  });
+  engineTrail.material.color.setHex(palette.glow);
+  skinButtons.forEach((button) => {
+    const selected = button.dataset.skin === skinName;
+    button.classList.toggle('selected', selected);
+    button.setAttribute('aria-pressed', String(selected));
+  });
+}
+skinButtons.forEach((button) => {
+  button.addEventListener('click', () => setSkin(button.dataset.skin));
+});
+
 const obstacles = [];
 const cores = [];
+const bursts = [];
 const clock = new THREE.Clock();
 let running = false;
 let distance = 0;
@@ -160,6 +250,53 @@ let spawnTimer = 0;
 let coreTimer = 0;
 let hitCooldown = 0;
 
+const engineParticleCount = 72;
+const enginePositions = new Float32Array(engineParticleCount * 3);
+const engineGeometry = new THREE.BufferGeometry();
+engineGeometry.setAttribute('position', new THREE.BufferAttribute(enginePositions, 3));
+const engineTrail = new THREE.Points(
+  engineGeometry,
+  new THREE.PointsMaterial({
+    color: skinPalette.ice.glow,
+    size: 0.15,
+    transparent: true,
+    opacity: 0.85,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    sizeAttenuation: true
+  })
+);
+scene.add(engineTrail);
+const engineParticleLives = Array.from({ length: engineParticleCount }, () => Math.random());
+
+function createCoreBurst(position) {
+  const count = 24;
+  const positions = new Float32Array(count * 3);
+  const velocities = [];
+  for (let i = 0; i < count; i++) {
+    const direction = new THREE.Vector3(
+      Math.random() * 2 - 1,
+      Math.random() * 2 - 1,
+      Math.random() * 2 - 1
+    ).normalize();
+    velocities.push(direction.multiplyScalar(1.6 + Math.random() * 4));
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  const material = new THREE.PointsMaterial({
+    color: skinPalette[activeSkin].trim,
+    size: 0.16,
+    transparent: true,
+    opacity: 1,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+  });
+  const points = new THREE.Points(geometry, material);
+  points.position.copy(position);
+  scene.add(points);
+  bursts.push({ points, velocities, age: 0, lifetime: 0.65 });
+}
+
 function makeObstacle() {
   const type = Math.random();
   const group = new THREE.Group();
@@ -170,6 +307,8 @@ function makeObstacle() {
       new THREE.BoxGeometry(3.2, 2.3, 0.8),
       new THREE.MeshStandardMaterial({ color: 0x25101a, emissive: 0x80142d, emissiveIntensity: 0.7, metalness: 0.7, roughness: 0.3 })
     );
+    body.castShadow = true;
+    body.receiveShadow = true;
     body.position.y = 1.15;
     group.add(body);
     const stripe = new THREE.Mesh(
@@ -178,6 +317,9 @@ function makeObstacle() {
     );
     stripe.position.y = 1.15;
     group.add(stripe);
+    const warningLight = new THREE.PointLight(0xff285f, 4, 8);
+    warningLight.position.set(0, 2.1, 0.4);
+    group.add(warningLight);
   } else {
     group.userData.height = 5.5;
     group.userData.kind = 'pillars';
@@ -187,6 +329,7 @@ function makeObstacle() {
         new THREE.MeshStandardMaterial({ color: 0x281018, emissive: 0x8b1438, emissiveIntensity: 0.65, metalness: 0.7 })
       );
       pillar.position.set(i * 3.5, 2.75, 0);
+      pillar.castShadow = true;
       group.add(pillar);
     }
   }
@@ -210,10 +353,22 @@ function makeCore() {
   core.add(gem);
   const ring = new THREE.Mesh(
     new THREE.TorusGeometry(0.85, 0.025, 8, 32),
-    new THREE.MeshBasicMaterial({ color: 0x69eaff })
+    new THREE.MeshBasicMaterial({ color: 0x69eaff, transparent: true, opacity: 0.9 })
   );
   ring.rotation.x = Math.PI / 2;
   core.add(ring);
+  const aura = new THREE.Mesh(
+    new THREE.SphereGeometry(0.62, 16, 12),
+    new THREE.MeshBasicMaterial({
+      color: 0x38d9ff,
+      transparent: true,
+      opacity: 0.12,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    })
+  );
+  core.add(aura);
+  core.add(new THREE.PointLight(0x43e8ff, 3.5, 7, 2));
   core.position.set((Math.random() - 0.5) * 18, 1.5 + Math.random() * 3, -95);
   scene.add(core);
   cores.push(core);
@@ -260,8 +415,14 @@ function startGame() {
   hitCooldown = 0;
   obstacles.forEach((item) => scene.remove(item));
   cores.forEach((item) => scene.remove(item));
+  bursts.forEach((burst) => {
+    scene.remove(burst.points);
+    burst.points.geometry.dispose();
+    burst.points.material.dispose();
+  });
   obstacles.length = 0;
   cores.length = 0;
+  bursts.length = 0;
   craft.position.set(0, 0.05, 5);
   document.querySelector('#startScreen').style.display = 'none';
   document.querySelector('#gameOver').hidden = true;
@@ -285,16 +446,57 @@ function animate() {
   requestAnimationFrame(animate);
   const delta = Math.min(clock.getDelta(), 0.05);
   const elapsed = clock.elapsedTime;
+  const orbit = elapsed * 0.055;
 
   stars.rotation.z = elapsed * 0.002;
   grid.position.z += running ? speed * delta * 0.2 : delta * 1.2;
   if (grid.position.z > -108) grid.position.z = -115;
   floor.position.z += running ? speed * delta * 0.2 : delta * 1.2;
   if (floor.position.z > -108) floor.position.z = -115;
+  for (const ring of tunnelRings) {
+    ring.position.z += running ? speed * delta * 0.2 : delta * 1.2;
+    if (ring.position.z > 14) ring.position.z -= 240;
+  }
+
+  for (let i = 0; i < engineParticleCount; i++) {
+    const offset = i * 3;
+    engineParticleLives[i] += delta * (running ? 1.35 : 0.55);
+    if (engineParticleLives[i] >= 1) {
+      engineParticleLives[i] = Math.random() * 0.35;
+    }
+    const life = engineParticleLives[i];
+    const engineSide = i % 2 === 0 ? -1 : 1;
+    enginePositions[offset] = craft.position.x + engineSide * 1.7 + Math.sin(i * 3.1 + elapsed * 8) * 0.12;
+    enginePositions[offset + 1] = craft.position.y + 0.78 + Math.cos(i * 2.7 + elapsed * 6) * 0.1;
+    enginePositions[offset + 2] = craft.position.z + 1.9 + life * (running ? 5.5 : 2);
+  }
+  engineGeometry.attributes.position.needsUpdate = true;
+  engineTrail.material.opacity = running ? 0.82 : 0.44;
+
+  for (let i = bursts.length - 1; i >= 0; i--) {
+    const burst = bursts[i];
+    burst.age += delta;
+    const positions = burst.points.geometry.attributes.position.array;
+    for (let particle = 0; particle < burst.velocities.length; particle++) {
+      const velocity = burst.velocities[particle];
+      const offset = particle * 3;
+      positions[offset] = velocity.x * burst.age;
+      positions[offset + 1] = velocity.y * burst.age - 1.2 * burst.age * burst.age;
+      positions[offset + 2] = velocity.z * burst.age;
+    }
+    burst.points.geometry.attributes.position.needsUpdate = true;
+    burst.points.material.opacity = Math.max(0, 1 - burst.age / burst.lifetime);
+    if (burst.age >= burst.lifetime) {
+      scene.remove(burst.points);
+      burst.points.geometry.dispose();
+      burst.points.material.dispose();
+      bursts.splice(i, 1);
+    }
+  }
 
   if (running) {
-    const horizontalRate = isTouchDevice ? 7.5 : 15;
-    const verticalRate = isTouchDevice ? 4.5 : 9;
+    const horizontalRate = isTouchDevice ? 6.5 : 15;
+    const verticalRate = isTouchDevice ? 4 : 9;
     if (keys.a || keys.arrowleft) targetX -= horizontalRate * delta;
     if (keys.d || keys.arrowright) targetX += horizontalRate * delta;
     if (keys.w || keys.arrowup) targetY += verticalRate * delta;
@@ -367,18 +569,27 @@ function animate() {
       } else if (core.position.distanceTo(craft.position) < 2) {
         coreCount++;
         document.querySelector('#cores').textContent = coreCount;
+        createCoreBurst(core.position);
         scene.remove(core);
         cores.splice(i, 1);
       }
     }
 
-    camera.position.x = THREE.MathUtils.damp(camera.position.x, craft.position.x * 0.12, 4, delta);
-    camera.lookAt(craft.position.x * 0.12, -1.5, -20);
   } else {
     craft.position.y = 0.15 + Math.sin(elapsed * 1.5) * 0.12;
     craft.rotation.z = Math.sin(elapsed * 0.8) * 0.025;
   }
 
+  camera.position.set(
+    craft.position.x * 0.12 + Math.sin(orbit) * 4,
+    7.5 + Math.sin(elapsed * 0.17) * 0.45,
+    17 + Math.cos(orbit) * 1.1
+  );
+  camera.lookAt(
+    craft.position.x * 0.1 + Math.sin(orbit) * 3.4,
+    0.6 + craft.position.y * 0.1,
+    -20
+  );
   renderer.render(scene, camera);
 }
 

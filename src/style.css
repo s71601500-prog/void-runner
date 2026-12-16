@@ -171,6 +171,51 @@ h2 { font-size: clamp(72px, 8vw, 110px); }
   letter-spacing: 0.5px;
 }
 
+.skin-picker { margin: 24px 0 18px; }
+.skin-title {
+  margin-bottom: 8px;
+  color: #718e9a;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 2.5px;
+}
+.skin-options { display: flex; gap: 8px; }
+.skin-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 105px;
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid rgba(126, 221, 245, 0.18);
+  color: #849ba5;
+  background: rgba(5, 16, 25, 0.74);
+  font: inherit;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  cursor: pointer;
+  transition: border-color 160ms ease, color 160ms ease, background 160ms ease;
+}
+.skin-option:hover, .skin-option.selected {
+  border-color: var(--skin-color, #82ecff);
+  color: #effcff;
+  background: rgba(36, 82, 100, 0.34);
+}
+.skin-option.selected { box-shadow: inset 0 0 14px rgba(100, 224, 255, 0.1); }
+.skin-option[data-skin="solar"] { --skin-color: #ffd277; }
+.skin-option[data-skin="nova"] { --skin-color: #ffa1ef; }
+.skin-swatch {
+  width: 15px;
+  height: 15px;
+  border: 1px solid rgba(255,255,255,0.65);
+  transform: rotate(45deg);
+  box-shadow: 0 0 12px currentColor;
+}
+.skin-ice { color: #82ecff; background: #35bad7; }
+.skin-solar { color: #ffd277; background: #ff922e; }
+.skin-nova { color: #ffa1ef; background: #df4be8; }
+
 .primary-button {
   width: 230px;
   height: 54px;
@@ -301,6 +346,22 @@ kbd {
   color: #041014;
   background: #70ddf5;
   box-shadow: 0 0 28px rgba(112, 221, 245, 0.55);
+}
+
+@media (max-width: 700px) {
+  .start-screen, .game-over { top: 47%; }
+  html.touch-device .start-screen {
+    padding: 18px;
+    border: 1px solid rgba(112, 221, 245, 0.2);
+    background: linear-gradient(145deg, rgba(2, 9, 15, 0.91), rgba(4, 17, 26, 0.82));
+    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.32), inset 0 0 32px rgba(37, 132, 160, 0.08);
+    backdrop-filter: blur(8px);
+  }
+  .start-screen p { margin: 18px 0 12px; font-size: 12px; }
+  .skin-picker { margin: 16px 0 14px; }
+  .skin-options { gap: 6px; }
+  .skin-option { min-width: 0; flex: 1; padding: 0 7px; font-size: 8px; }
+  h1 { font-size: clamp(58px, 18vw, 72px); }
 }
 
 html.touch-device .controls { display: none; }
